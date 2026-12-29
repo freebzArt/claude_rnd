@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Highlighted words</title>
-<meta name="claude:search" content="Vocabulary flash cards for words highlighted while reading. Swipe through big cards showing the word alone or with its meaning, or take a ten-question multiple-choice quiz. Add words singly or paste a list, group them by month and book, move learned words out of practice, and export everything as text. Plain white page, serif type, yellow highlighter stroke.">
+<meta name="claude:search" content="Vocabulary flash cards for words highlighted while reading. Swipe through big cards showing the word alone or with its meaning, or take a ten-question multiple-choice quiz. Add words singly, with a button that asks Claude for the definition, or paste a list, group them by month and book, move learned words out of practice, and export everything as text. Plain white page, serif type, yellow highlighter stroke.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Words">
@@ -94,6 +94,10 @@ textarea{resize:none;line-height:1.45;display:block}
 .act{display:flex;gap:10px;align-items:center}
 .act .solid{margin-left:auto}
 .link{font-weight:500;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+.link:disabled{opacity:.4;cursor:default}
+.def{display:grid;grid-template-columns:1fr auto;align-items:center}
+.def button{margin:-10px 0;padding:0 2px 0 16px}
+.def textarea{grid-column:1/-1;margin-top:4px}
 .found{max-height:30vh;overflow-y:auto;font:400 15px/1.45 var(--serif)}
 .found p{margin:0;padding:6px 0;border-top:1px solid var(--line)}
 .found b,.item b{font-weight:500}
@@ -119,7 +123,7 @@ textarea{resize:none;line-height:1.45;display:block}
 .backup p{margin:0;color:var(--soft);font-size:15px}
 .backup .row{justify-content:flex-start}
 #toast{position:fixed;left:50%;top:58px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:14px;padding:0 18px;min-height:48px;display:flex;align-items:center;gap:16px;width:max-content;max-width:calc(100% - 32px);z-index:9;font-size:15px}
-#add #toast{top:4px}#library #toast{top:auto;bottom:24px}
+#add #toast,#edit #toast{top:4px}#library #toast{top:auto;bottom:24px}
 #toast button{font-weight:600;text-decoration:underline;text-underline-offset:4px;flex:none}
 @media(hover:hover) and (min-width:600px){.step{display:grid}.card{padding-inline:72px}}
 @media(min-width:600px){dialog:not(#library){margin-top:8vh;border-radius:22px;max-height:84vh}}
@@ -161,7 +165,7 @@ textarea{resize:none;line-height:1.45;display:block}
   <form class="body" id="addform" autocomplete="off">
     <div id="one" style="display:grid;gap:14px">
       <label>Word<input id="aw" enterkeyhint="next" autocapitalize="sentences"></label>
-      <label>Meaning<textarea id="am" rows="3" enterkeyhint="done"></textarea></label>
+      <div class="def"><label for="am">Meaning</label><button type="button" class="link" id="adef" hidden>Define</button><textarea id="am" rows="3" enterkeyhint="done"></textarea></div>
     </div>
     <div id="many" hidden style="display:grid;gap:10px">
       <label>One word per line, as in your notes<textarea id="al" rows="7" placeholder="Laity - lay people, not professionals&#10;Derision - ridicule or mockery"></textarea></label>
@@ -192,10 +196,10 @@ textarea{resize:none;line-height:1.45;display:block}
   <div class="head"><h2 id="t4">Edit word</h2><button class="icon" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
   <form class="body" id="editform" autocomplete="off">
     <label>Word<input id="ew"></label>
-    <label>Meaning<textarea id="em" rows="4"></textarea></label>
+    <div class="def"><label for="em">Meaning</label><button type="button" class="link" id="edef" hidden>Define</button><textarea id="em" rows="4"></textarea></div>
     <div class="two"><label>Month<select id="emon"></select></label><label>Year<select id="eyr"></select></label></div>
     <label>Reading (optional)<input id="ebook" list="books" placeholder="Book or article"></label>
-    <div class="act"><button type="button" class="link" id="del">Delete</button><button class="solid">Save</button></div>
+    <div class="act"><button type="button" class="link" id="del">Delete</button><button class="solid" id="editgo">Save</button></div>
   </form>
 </dialog>
 <datalist id="books"></datalist>
@@ -496,11 +500,59 @@ const parse = text => {
 };
 const sift = list => { const have = new Set([...words.values()].map(d => key(d.w))); const fresh = list.filter(x => { const k = key(x.w); return k && !have.has(k) && have.add(k); }); return {fresh, dup: list.length - fresh.length}; };
 
+/* ---------- asking Claude for a definition ---------- */
+const askFor = w => `Write a flash card definition of the English word or phrase below, for an adult who met it while reading.
+
+Format: part of speech as "N.", "V.", "Adj." or "Adv.", then one definition of at most 20 words. Define the exact form given, plural, past tense or adverb, directly in words of the same form; never write "past tense of" or "plural of". If it is easily confused with a commoner word, or its everyday sense differs from its literary one, add a short distinguisher after a semicolon. Never use the word itself or its root in the definition. Reply with that single line and nothing else: no heading, quotes or markdown.
+
+Examples:
+Opined: V. Stated one's opinion.
+Reams: N. Large quantities of paper or writing; informally, a great deal of something.
+Anodyne: Adj. Deliberately bland, so as not to provoke; also, a painkilling thing.
+
+If it is misspelled or not a real word, reply with only a question mark, followed by the likely intended word if there is one.
+
+Word: ${w}`;
+let sample = null, asking = null;
+const FIELDS = {adef: ['aw', 'am', 'addgo'], edef: ['ew', 'em', 'editgo']};
+const drawAsk = () => { for (const [b, [w, m, ok]] of Object.entries(FIELDS)) {
+  const on = asking?.b === b;
+  $(b).hidden = !sample; $(b).textContent = on ? 'Stop' : 'Define'; $(b).disabled = !clean($(w).value);
+  $(m).placeholder = on ? 'Looking it up…' : ''; if (b === 'edef') $(ok).disabled = on;
+} drawAdd(); };
+const stopAsking = () => { asking?.ctl.abort(); asking = null; drawAsk(); };
+const define = async b => {
+  if (asking) return stopAsking();
+  const [wf, mf] = FIELDS[b], w = clean($(wf).value).slice(0, 80), old = $(mf).value; if (!w || !sample) return;
+  const me = asking = {b, ctl: new AbortController()};
+  $(mf).value = ''; drawAsk();
+  let text = '', note = '';
+  try {
+    const r = await sample(askFor(w), {model: 'claude-haiku-5-5', signal: me.ctl.signal, cache: !old});
+    text = clean(r.text).replace(/^["“*]+|["”*]+$/g, '');
+    if (key(text).startsWith(key(w) + ':')) text = clean(text.slice(w.length + 1));   // it sometimes repeats the word first
+    if (text.startsWith('?')) { const guess = clean(text.slice(1)).replace(/[.?]$/, ''); text = ''; note = guess ? `Can't find ${w}. Did you mean ${cap(guess)}?` : `Can't find ${w}. Check the spelling.`; }
+  } catch (e) {
+    if (['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed'].includes(e?.code)) { sample = null; note = "Claude isn't available here, so type the meaning yourself."; }
+    else if (e?.code === 'rate_limited') note = e.reason === 'usage_limit' ? "You've reached your Claude usage limit. Try again later." : 'Too many at once. Try again in a moment.';
+    else if (e?.code === 'session_expired') note = 'Sign in to Claude again to look words up.';
+    else if (e?.code !== 'cancelled') note = "Couldn't look that up. Try again.";
+  }
+  if (asking !== me) { if (!$(mf).value) $(mf).value = old; return; }   // stopped, or the word changed meanwhile
+  asking = null; $(mf).value = text || old; drawAsk(); if (b === 'adef') keepDraft();
+  if (note) toast(note);
+  else if (old && old !== text) toast('Meaning replaced', () => { $(mf).value = old; if (b === 'adef') keepDraft(); });
+};
+for (const b in FIELDS) $(b).onclick = () => define(b);
+$('add').addEventListener('close', () => { if (asking) stopAsking(); });
+$('edit').addEventListener('close', () => { if (asking) stopAsking(); });
+if (inClaude) window.claude.use('sample').then(f => { sample = f; drawAsk(); });
+
 let listing = false;
 const drawAdd = () => {
   $('one').hidden = listing; $('many').hidden = !listing;
   $('swap').textContent = listing ? 'Add one word' : 'Paste a list';
-  if (!listing) { $('addgo').textContent = 'Add'; $('addgo').disabled = !clean($('aw').value); return; }
+  if (!listing) { $('addgo').textContent = 'Add'; $('addgo').disabled = !clean($('aw').value) || !!asking; return; }
   const {fresh, dup} = sift(parse($('al').value));
   $('addgo').textContent = fresh.length ? 'Add ' + plural(fresh.length) : 'Add'; $('addgo').disabled = !fresh.length;
   $('found').replaceChildren(...(dup ? [el('p', {className:'soft', textContent: plural(dup) + ' already in your list, skipped'})] : []),
@@ -510,11 +562,12 @@ const drawAdd = () => {
 const keepDraft = () => { prefs.draft = {w:$('aw').value, m:$('am').value, l:$('al').value, listing}; savePrefs(); };
 const openAdd = () => {
   const d = prefs.draft || {}; $('aw').value = d.w || ''; $('am').value = d.m || ''; $('al').value = d.l || ''; listing = !!d.listing && !!d.l;
-  fillDates('amon', 'ayr', now()); $('abook').value = prefs.book; drawAdd(); show('add'); $(listing ? 'al' : 'aw').focus();
+  fillDates('amon', 'ayr', now()); $('abook').value = prefs.book; drawAsk(); show('add'); $(listing ? 'al' : 'aw').focus();
 };
 $('openadd').onclick = $('libadd').onclick = openAdd;
-$('swap').onclick = () => { listing = !listing; drawAdd(); keepDraft(); $(listing ? 'al' : 'aw').focus(); };
-$('addform').oninput = () => { drawAdd(); keepDraft(); };
+$('swap').onclick = () => { if (asking) stopAsking(); listing = !listing; drawAdd(); keepDraft(); $(listing ? 'al' : 'aw').focus(); };
+$('addform').oninput = e => { if (asking && /^a[wm]$/.test(e.target.id)) stopAsking(); drawAsk(); keepDraft(); };
+$('editform').oninput = e => { if (asking && /^e[wm]$/.test(e.target.id)) stopAsking(); drawAsk(); };
 $('aw').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('am').focus(); } };
 $('am').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('addform').requestSubmit(); } };
 $('aw').onpaste = e => {
@@ -522,7 +575,7 @@ $('aw').onpaste = e => {
   if (p.length > 1) { e.preventDefault(); listing = true; $('al').value = t; }
   else if (p[0]?.d) { e.preventDefault(); $('aw').value = p[0].w; $('am').value = p[0].d; }
   else return;
-  drawAdd(); keepDraft();
+  drawAsk(); keepDraft();
 };
 $('addform').onsubmit = async e => {
   e.preventDefault(); if ($('addgo').disabled) return;
@@ -532,7 +585,7 @@ $('addform').onsubmit = async e => {
   if (!fresh.length) return toast(cap(clean($('aw').value)) + ' is already in your list');
   const t = Date.now(), from = listing ? $('al') : $('aw'), text = $('al').value;
   const jobs = fresh.map((x, i) => [newId() + i.toString(36), {w: clean(x.w), d: clean(x.d), when: x.when ?? base.when, book: x.book || (x.when === undefined ? base.book : ''), learned: !!x.learned, at: t + i}]);
-  $('aw').value = $('am').value = $('al').value = ''; keepDraft(); drawAdd(); from.focus();
+  $('aw').value = $('am').value = $('al').value = ''; keepDraft(); drawAsk(); from.focus();
   if (jobs.length === 1) { if (await write(...jobs[0])) toast(cap(jobs[0][1].w) + ' added'); return; }
   let saved = 0; const total = jobs.length;
   toast('Adding ' + plural(total) + '…');
@@ -566,7 +619,7 @@ $('find').oninput = drawList;
 $('tabs').onclick = e => { if (e.target.dataset.t) { prefs.tab = +e.target.dataset.t; savePrefs(); drawList(); $('libbody').scrollTop = 0; } };
 
 let editing = '';
-const openEdit = id => { const d = words.get(id); editing = id; $('ew').value = d.w; $('em').value = d.d; $('ebook').value = d.book || ''; fillDates('emon', 'eyr', d.when); show('edit'); };
+const openEdit = id => { const d = words.get(id); editing = id; $('ew').value = d.w; $('em').value = d.d; $('ebook').value = d.book || ''; fillDates('emon', 'eyr', d.when); drawAsk(); show('edit'); };
 $('editform').onsubmit = e => { e.preventDefault(); const w = clean($('ew').value), d = words.get(editing); if (!w || !d) return; write(editing, {...d, w, d: clean($('em').value), when: dateOf('emon', 'eyr'), book: clean($('ebook').value)}); $('edit').close(); };
 $('del').onclick = () => { const id = editing, d = words.get(id); $('edit').close(); if (!d) return; remove(id); toast(cap(d.w) + ' deleted', () => write(id, {...d})); };
 

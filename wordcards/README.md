@@ -3,12 +3,13 @@
 Flash cards for words highlighted while reading. One file, `index.html`, with no build step and no dependencies beyond two web fonts.
 
 - **Word**, **Word + meaning** or **Quiz** (ten multiple-choice questions a round).
+- **Define** asks Claude (Haiku) for a short definition of the word typed, on the viewer's own account. Only inside Claude.
 - **Learned** takes a word out of practice but keeps it in the list.
 - Words are grouped by month and, optionally, by what was being read.
 
 ## Where the words live
 
-- Opened as a Claude artifact: in the artifact's private database, one document per word under `words/`. The artifact must declare `db` and `downloads`.
+- Opened as a Claude artifact: in the artifact's private database, one document per word under `words/`. The artifact must declare `db`, `downloads` and `sample`.
 - Opened anywhere else: in that browser's `localStorage`.
 
 No personal word list is committed here.
