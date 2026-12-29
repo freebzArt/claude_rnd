@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Highlighted words</title>
+<meta name="claude:search" content="Vocabulary flash cards for words highlighted while reading. Swipe through big cards showing the word alone or with its meaning, or take a ten-question multiple-choice quiz. Add words singly or paste a list, group them by month and book, move learned words out of practice, and export everything as text. Plain white page, serif type, yellow highlighter stroke.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Words">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Literata:opsz,wght@7..72,400;7..72,500&display=swap">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#fff,#1b1b1d);--ink:light-dark(#16150f,#f1f0ea);--soft:light-dark(#66655e,#a8a79f);
+  --mark:light-dark(#fff04d,#6b6213);--field:light-dark(#f3f3ef,#2a2a2d);--line:light-dark(#e7e6e0,#363639);
+  --serif:Literata,Georgia,serif;--sans:"Instrument Sans",system-ui,sans-serif}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--sans);display:flex;flex-direction:column;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button,input,textarea,select{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer;min-height:44px;touch-action:manipulation}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px;border-radius:8px}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;display:block}
+.icon{width:44px;display:grid;place-items:center;flex:none}
+.solid{background:var(--ink);color:var(--bg);border-radius:12px;padding:0 20px;font-weight:600}
+.quiet{background:var(--field);border-radius:12px;padding:0 18px;font-weight:500}
+.solid:disabled{opacity:.35;cursor:default}
+.soft{color:var(--soft)}
+
+/* practice */
+.top{display:flex;align-items:center;padding:6px 8px 0 20px}
+#pick{display:flex;align-items:center;gap:4px;font-weight:600;margin-right:auto;text-align:left}
+#pick span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pick svg{width:18px;height:18px;flex:none}
+#stage{flex:1;min-height:0;position:relative;display:flex}
+#deck{flex:1;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;container-type:size}
+#deck::-webkit-scrollbar{display:none}
+.card{flex:0 0 100%;height:100%;scroll-snap-align:start;overflow-y:auto;scrollbar-width:none;padding:0 28px;display:flex;flex-direction:column;align-items:center;text-align:center;content-visibility:auto;user-select:none;-webkit-user-select:none}
+.card.leave{opacity:0;transform:translateY(-32px);transition:.18s ease-in}
+.flip{cursor:pointer}
+.word{font:500 1em/1.2 var(--serif);font-size:min(64px,calc((100cqw - 80px) / (var(--n) * .58)));letter-spacing:-.015em;margin:0;position:relative;isolation:isolate;padding:0 .14em}
+.word::before{content:"";position:absolute;z-index:-1;inset:.2em -.06em .1em;background:var(--mark);border-radius:.1em .28em .12em .2em;transform:skewX(-5deg) rotate(-.6deg)}
+.flip .word{margin-top:30cqh}
+.mean{font:400 20px/1.5 var(--serif);max-width:24em;margin:30px 0 24px;transition:opacity .15s;text-wrap:pretty}
+.pos{color:var(--soft);font-style:italic}
+.hidden .mean{opacity:0;visibility:hidden}
+.hint{position:absolute;left:0;right:0;bottom:8px;text-align:center;pointer-events:none;font-size:15px;color:var(--soft)}
+
+/* quiz */
+.quiz .word{font-size:min(44px,calc((100cqw - 80px) / (var(--n) * .58)));margin:auto 0 24px;flex:none}
+.opts{display:grid;gap:8px;width:100%;max-width:520px;margin-bottom:auto;padding-bottom:12px}
+.opts button{text-align:left;font:400 16px/1.4 var(--serif);background:var(--field);border-radius:12px;padding:12px 16px;opacity:1;color:var(--ink);transition:opacity .15s}
+.done .opts button{opacity:.45;cursor:default}
+.done .opts .right{background:var(--mark);opacity:1}
+.done .opts .wrong{opacity:1;text-decoration:line-through;text-decoration-thickness:1px}
+.end{justify-content:safe center;gap:18px}
+.end h2,.blank h2{font:500 40px/1.1 var(--serif);margin:0}
+.end ul{list-style:none;margin:0;padding:0;width:100%;max-width:460px;text-align:left}
+.end li{padding:10px 0;border-top:1px solid var(--line);font:400 16px/1.45 var(--serif)}
+.end li b{font-weight:500;display:block;font-size:18px}
+.row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.blank{position:absolute;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:0 32px}
+.blank p{margin:0;max-width:30em;color:var(--soft)}
+.step{position:absolute;top:calc(50% - 22px);background:var(--bg);display:none}
+#prev{left:12px}#next{right:12px}
+
+.bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 12px 4px;max-width:560px;width:100%;margin:0 auto}
+#count{color:var(--soft);font-size:15px;font-variant-numeric:tabular-nums}
+#shuffle{color:var(--soft);display:flex;align-items:center;gap:8px;padding:0 8px;justify-self:start;font-weight:500}
+#shuffle[aria-pressed=true]{color:var(--ink)}
+#shuffle[aria-pressed=true] svg{stroke-width:2.4}
+#learn{display:flex;align-items:center;gap:8px;padding:0 8px;justify-self:end;font-weight:500}
+.seg{display:grid;background:var(--field);border-radius:14px;padding:4px}
+.modes{grid-template-columns:1fr 1.7fr 1fr;margin:0 auto 14px;width:calc(100% - 32px);max-width:560px}
+.seg button{border-radius:10px;font-weight:500;color:var(--soft)}
+.seg [aria-pressed=true]{background:var(--bg);color:var(--ink);font-weight:600}
+
+/* sheets */
+dialog{border:0;padding:0;color:var(--ink);background:var(--bg);width:100%;max-width:520px;max-height:100%;overflow:hidden;margin:0 auto;border-radius:0 0 22px 22px}
+dialog::backdrop{background:#0007}
+dialog[open]{display:flex;flex-direction:column}
+#library{height:100%;max-width:none;border-radius:0}
+.head{display:flex;align-items:center;padding:6px 8px 6px 20px;flex:none}
+.head h2{margin:0 auto 0 0;font:500 24px/1.2 var(--serif)}
+.body{overflow-y:auto;overscroll-behavior:contain;padding:4px 20px 20px;display:grid;gap:14px;align-content:start}
+label{display:grid;gap:4px;font-size:14px;color:var(--soft)}
+input,textarea,select{width:100%;min-height:48px;background:var(--field);border:0;border-radius:12px;padding:11px 14px;font-size:16px;color:var(--ink);appearance:none;-webkit-appearance:none}
+textarea{resize:none;line-height:1.45;display:block}
+#aw,#ew{font:500 22px/1.2 var(--serif)}
+::placeholder{color:var(--soft);opacity:.8}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.act{display:flex;gap:10px;align-items:center}
+.act .solid{margin-left:auto}
+.link{font-weight:500;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+.found{max-height:30vh;overflow-y:auto;font:400 15px/1.45 var(--serif)}
+.found p{margin:0;padding:6px 0;border-top:1px solid var(--line)}
+.found b,.item b{font-weight:500}
+#sets{gap:0}
+#sets button{display:flex;justify-content:space-between;gap:16px;width:100%;text-align:left;border-top:1px solid var(--line);min-height:50px;align-items:center;border-radius:0}
+#sets button:first-child{border:0}
+#sets .in{padding-left:20px}
+#sets [aria-current=true] span:first-child{font-weight:600;background:var(--mark);padding:0 6px;margin-left:-6px;border-radius:4px}
+.wide{width:100%;max-width:720px;margin-inline:auto}
+#library .body{gap:0;padding-bottom:40px}
+.tools{display:grid;gap:10px;padding:0 20px 8px;flex:none}
+.tabs{grid-template-columns:1fr 1fr}
+.group{font:500 20px/1.3 var(--serif);margin:24px 0 6px}
+.group small{font:400 15px var(--sans);color:var(--soft);margin-left:6px}
+.item{display:flex;align-items:center;border-top:1px solid var(--line);content-visibility:auto;contain-intrinsic-size:auto 68px}
+.item .open{flex:1;text-align:left;padding:10px 0;font-family:var(--serif)}
+.item b{display:block;font-size:18px}
+.item .open>span{display:block;font-size:15px;line-height:1.4;color:var(--soft)}
+.item .icon svg{border:1.5px solid var(--soft);border-radius:50%;width:26px;height:26px;padding:4px;color:transparent}
+.item .on svg{background:var(--mark);border-color:var(--mark);color:var(--ink)}
+.backup{border-top:1px solid var(--line);margin-top:32px;padding-top:20px;display:grid;gap:12px}
+.backup h3{font:500 20px/1.3 var(--serif);margin:0}
+.backup p{margin:0;color:var(--soft);font-size:15px}
+.backup .row{justify-content:flex-start}
+#toast{position:fixed;left:50%;top:58px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:14px;padding:0 18px;min-height:48px;display:flex;align-items:center;gap:16px;width:max-content;max-width:calc(100% - 32px);z-index:9;font-size:15px}
+#add #toast{top:4px}#library #toast{top:auto;bottom:24px}
+#toast button{font-weight:600;text-decoration:underline;text-underline-offset:4px;flex:none}
+@media(hover:hover) and (min-width:600px){.step{display:grid}.card{padding-inline:72px}}
+@media(min-width:600px){dialog:not(#library){margin-top:8vh;border-radius:22px;max-height:84vh}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <button id="pick" aria-haspopup="dialog"><span id="setname">All words</span><svg viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg></button>
+  <button class="icon" id="openlib" aria-label="Word list"><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h9"/></svg></button>
+  <button class="icon" id="openadd" aria-label="Add words"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+</header>
+
+<main id="stage">
+  <div id="deck" tabindex="0" aria-label="Cards"></div>
+  <button class="icon step" id="prev" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+  <button class="icon step" id="next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+  <div class="hint" id="hint" hidden>Tap for the meaning</div>
+  <div class="blank" id="blank"><p id="blanktext">Opening your words…</p><button class="solid" id="blankbtn" hidden></button></div>
+</main>
+
+<div class="bar">
+  <button id="shuffle" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 7h3c5 0 5 10 10 10h3M4 17h3c1.700 0 2.800-1.200 3.700-2.700M13.300 9.700C14.200 8.200 15.300 7 17 7h3M17.500 4.500 20 7l-2.500 2.500M17.500 14.500 20 17l-2.500 2.500"/></svg>Shuffle</button>
+  <span id="count" aria-live="off"></span>
+  <button id="learn"><svg viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7.500"/></svg><span id="learntext">Learned</span></button>
+</div>
+<nav class="seg modes" id="modes" aria-label="Practice mode">
+  <button data-m="word">Word</button><button data-m="both">Word + meaning</button><button data-m="quiz">Quiz</button>
+</nav>
+
+<dialog id="setbox" aria-labelledby="t1">
+  <div class="head"><h2 id="t1">Practice</h2><button class="icon" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+  <div class="body" id="sets"></div>
+</dialog>
+
+<dialog id="add" aria-labelledby="t2">
+  <div class="head"><h2 id="t2">Add words</h2><button class="icon" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+  <form class="body" id="addform" autocomplete="off">
+    <div id="one" style="display:grid;gap:14px">
+      <label>Word<input id="aw" enterkeyhint="next" autocapitalize="sentences"></label>
+      <label>Meaning<textarea id="am" rows="3" enterkeyhint="done"></textarea></label>
+    </div>
+    <div id="many" hidden style="display:grid;gap:10px">
+      <label>One word per line, as in your notes<textarea id="al" rows="7" placeholder="Laity - lay people, not professionals&#10;Derision - ridicule or mockery"></textarea></label>
+      <div id="found" class="found"></div>
+    </div>
+    <div class="two"><label>Month<select id="amon"></select></label><label>Year<select id="ayr"></select></label></div>
+    <label>Reading (optional)<input id="abook" list="books" placeholder="Book or article"></label>
+    <div class="act"><button type="button" class="link" id="swap">Paste a list</button><button class="solid" id="addgo">Add</button></div>
+  </form>
+</dialog>
+
+<dialog id="library" aria-labelledby="t3">
+  <div class="head wide"><h2 id="t3">Words</h2><button class="icon" id="libadd" aria-label="Add words"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button class="icon" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+  <div class="tools wide">
+    <input id="find" type="search" placeholder="Search words and meanings" aria-label="Search">
+    <div class="seg tabs" id="tabs"><button data-t="0">Learning</button><button data-t="1">Learned</button></div>
+  </div>
+  <div class="body" id="libbody"><div class="wide">
+    <div id="list"></div>
+    <section class="backup"><h3>Back up</h3>
+      <p>Everything as plain text, grouped by month, learned words included. To restore, paste it into Add words, under Paste a list.</p>
+      <div class="row"><button class="solid" id="copy">Copy all words</button><button class="quiet" id="save">Save as a file</button></div>
+    </section>
+  </div></div>
+</dialog>
+
+<dialog id="edit" aria-labelledby="t4">
+  <div class="head"><h2 id="t4">Edit word</h2><button class="icon" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+  <form class="body" id="editform" autocomplete="off">
+    <label>Word<input id="ew"></label>
+    <label>Meaning<textarea id="em" rows="4"></textarea></label>
+    <div class="two"><label>Month<select id="emon"></select></label><label>Year<select id="eyr"></select></label></div>
+    <label>Reading (optional)<input id="ebook" list="books" placeholder="Book or article"></label>
+    <div class="act"><button type="button" class="link" id="del">Delete</button><button class="solid">Save</button></div>
+  </form>
+</dialog>
+<datalist id="books"></datalist>
+<div id="toast" role="status" hidden><span></span><button hidden>Undo</button></div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const ROUND = 10;
+
+/* A word: {w: word, d: meaning, when: "2026" or "2026-03", book, learned, at: sort number} */
+const words = new Map();
+const prefs = {mode:'word', shuffle:true, set:'all', book:'', pos:'', tab:0, draft:{}};
+try { Object.assign(prefs, JSON.parse(localStorage.getItem('wordcards.prefs') || '{}')); } catch {}
+const savePrefs = () => { try { localStorage.setItem('wordcards.prefs', JSON.stringify(prefs)); } catch {} };
+
+/* ---------- small helpers ---------- */
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+const shuffled = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const clean = s => String(s ?? '').replace(/\s+/g, ' ').trim();
+const key = s => clean(s).toLowerCase();
+const cap = s => s && s[0].toUpperCase() + s.slice(1);
+const plural = n => n + (n === 1 ? ' word' : ' words');
+const now = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+const whenName = w => { const [y, m] = String(w || '').split('-'); return m ? MONTHS[m - 1] + ' ' + y : y || 'Undated'; };
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const POS = {n:'noun', v:'verb', adj:'adjective', adv:'adverb'};
+/* "N. The remote area." is stored as written and shown as "noun  The remote area" */
+const meaning = d => {
+  const m = /^(n|v|adj|adv)\.\s+/i.exec(d);
+  let t = m ? d.slice(m[0].length) : d;
+  if (/^[^.]*\.$/.test(t)) t = t.slice(0, -1);
+  return {pos: m ? POS[m[1].toLowerCase()] : '', text: cap(t)};
+};
+const meaningNode = d => { const m = meaning(d), f = document.createDocumentFragment(); if (m.pos) f.append(el('span', {className:'pos', textContent:m.pos + ' '})); f.append(m.text); return f; };
+const wordNode = w => { const n = el('h2', {className:'word', textContent:cap(w)}); n.style.setProperty('--n', Math.max(5, ...w.split(/[\s-]+/).map(x => x.length))); return n; };
+
+let toastTimer;
+const toast = (text, undo) => {
+  const t = $('toast'), b = t.lastElementChild;
+  ([...document.querySelectorAll('dialog[open]')].pop() || document.body).append(t);
+  t.firstElementChild.textContent = text; b.hidden = !undo; t.hidden = false;
+  b.onclick = () => { t.hidden = true; undo(); };
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, undo ? 5000 : 3000);
+};
+
+/* ---------- storage: the artifact's database in Claude, localStorage anywhere else ---------- */
+const inClaude = !!window.claude?.use;
+let db = null, ready = false, failed = '';
+const KEY = 'wordcards.words';
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const attempt = async fn => {
+  for (let i = 0; ; i++) try { return await fn(); }
+  catch (e) { if (i > 4 || !['unavailable', 'resource_exhausted'].includes(e?.code)) throw e; await wait(500 * 2 ** i + Math.random() * 400); }
+};
+const chain = {};           // one write at a time per word
+const persist = (id, fn) => chain[id] = (chain[id] || Promise.resolve()).catch(() => {}).then(() => attempt(fn));
+const localSave = () => localStorage.setItem(KEY, JSON.stringify([...words]));
+const report = () => toast(failed || "Couldn't save that. Check your connection and try again.");
+
+const write = async (id, doc) => {
+  const old = words.get(id);
+  words.set(id, doc); changed();
+  try { if (db) await persist(id, () => db.doc('words/' + id).set(doc)); else localSave(); return true; }
+  catch { if (words.get(id) === doc) { old ? words.set(id, old) : words.delete(id); changed(); } report(); return false; }
+};
+const remove = async id => {
+  const old = words.get(id); words.delete(id); changed();
+  try { if (db) await persist(id, () => db.doc('words/' + id).delete()); else localSave(); }
+  catch { words.set(id, old); changed(); report(); }
+};
+const start = async () => {
+  if (!inClaude) {
+    try { for (const [id, d] of JSON.parse(localStorage.getItem(KEY) || '[]')) words.set(id, d); } catch {}
+    ready = true; return changed();
+  }
+  const slow = setTimeout(() => { failed = "Can't reach your words yet. Still trying."; changed(); }, 10000);
+  db = await window.claude.use('db');
+  if (!db) { clearTimeout(slow); failed = "Your words aren't available here. Sign in to Claude and open this again."; return changed(); }
+  db.collection('words').onSnapshot(s => {
+    if (!s.metadata.fromCache) { clearTimeout(slow); failed = ''; }
+    if (s.empty && s.metadata.fromCache && !ready) return;
+    ready = true; words.clear();
+    for (const d of s.docs) { const v = d.data(); if (v?.w) words.set(d.id, v); }
+    changed();
+  }, () => { clearTimeout(slow); failed = 'Lost the connection to your words. Close this and open it again.'; changed(); if (ready) toast(failed); });
+};
+let queued = false;
+const changed = () => { if (queued) return; queued = true; queueMicrotask(() => { queued = false; syncDeck(); if ($('library').open) drawList(); }); };
+
+/* ---------- which words are being practised ---------- */
+const inSet = (d, set = prefs.set) =>
+  set === 'learned' ? !!d.learned :
+  !d.learned && (set === 'all' || (set.startsWith('book:') ? d.book === set.slice(5) : String(d.when || '').startsWith(set)));
+const setName = s => s === 'all' ? 'All words' : s === 'learned' ? 'Learned words' : s.startsWith('book:') ? s.slice(5) : whenName(s);
+const newest = (a, b) => (words.get(b).at || 0) - (words.get(a).at || 0);
+const matching = () => [...words.keys()].filter(id => inSet(words.get(id))).sort(newest);
+
+/* ---------- the deck ---------- */
+const deck = $('deck');
+let cards = [], quiz = null, seen = new Set(), shownKey = '';
+const at = () => Math.min(cards.length - 1, Math.max(0, Math.round(deck.scrollLeft / (deck.clientWidth || 1))));
+const go = (i, smooth = true) => {
+  const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  deck.scrollTo({left: i * deck.clientWidth, behavior: smooth && !calm ? 'smooth' : 'instant'});
+};
+const current = () => cards[at()];
+
+const flash = id => {
+  const d = words.get(id);
+  const n = el('section', {className:'card flip' + (prefs.mode === 'word' ? ' hidden' : '')});
+  const m = el('p', {className:'mean'});
+  if (d.d) m.append(meaningNode(d.d)); else m.append(el('button', {className:'link', textContent:'Add a meaning', onclick:e => { e.stopPropagation(); openEdit(id); }}));
+  n.append(wordNode(d.w), m);
+  n.onclick = () => { if (prefs.mode === 'word') { n.classList.toggle('hidden'); prefs.tapped = 1; savePrefs(); status(); } };
+  return {id, n, sig: d.w + '\n' + d.d};
+};
+
+const buildDeck = () => {
+  quiz = null;
+  if (prefs.mode === 'quiz') return buildQuiz();
+  let ids = matching(); if (prefs.shuffle) ids = shuffled(ids);
+  cards = ids.map(flash);
+  deck.replaceChildren(...cards.map(c => c.n));
+  go(prefs.shuffle ? 0 : Math.max(0, ids.indexOf(prefs.pos)), false);
+  status();
+};
+
+/* Keep the open deck in step with saved words without losing the reader's place */
+const syncDeck = () => {
+  const k = [prefs.mode, prefs.set, prefs.shuffle].join('|');
+  if (!ready || k !== shownKey || !cards.length) { if (ready) { shownKey = k; buildDeck(); } return status(); }
+  if (quiz) return status();
+  const i = at(), stay = cards[i]?.id;
+  let moved = false;
+  for (const c of [...cards]) {
+    const d = words.get(c.id);
+    if (!d || !inSet(d)) { if (!c.leaving) { c.n.remove(); cards.splice(cards.indexOf(c), 1); moved = true; } }
+    else if (c.sig !== d.w + '\n' + d.d) { const f = flash(c.id); c.n.replaceWith(f.n); cards[cards.indexOf(c)] = f; }
+  }
+  const have = new Set(cards.map(c => c.id)), fresh = matching().filter(id => !have.has(id)).map(flash);
+  if (fresh.length) {
+    const j = Math.min(cards.length, Math.max(0, cards.findIndex(c => c.id === stay)) + 1);
+    const before = cards[j]?.n || null;
+    for (const f of fresh) deck.insertBefore(f.n, before);
+    cards.splice(j, 0, ...fresh);
+  }
+  if (moved || fresh.length) { const j = cards.findIndex(c => c.id === stay); go(j < 0 ? Math.min(i, cards.length - 1) : j, false); }
+  status();
+};
+
+/* ---------- quiz ---------- */
+const similar = (a, b) => key(a).slice(0, 4) === key(b).slice(0, 4);   // missive / missives would both be right
+const buildQuiz = only => {
+  const pool = [...words.keys()].filter(id => words.get(id).d);
+  const all = (only || matching()).filter(id => words.get(id)?.d);
+  let left = only ? all : all.filter(id => !seen.has(id));
+  if (!left.length) { seen.clear(); left = all; }
+  const ids = shuffled(left).slice(0, ROUND);
+  quiz = {right: 0, missed: []}; cards = [];
+  if (pool.length < 2) { deck.replaceChildren(); return status(); }
+  for (const id of ids) {
+    const d = words.get(id);
+    const others = shuffled(pool.filter(o => o !== id && !similar(words.get(o).w, d.w) && words.get(o).d !== d.d)).slice(0, 3);
+    const n = el('section', {className:'card quiz'}), opts = el('div', {className:'opts'}), c = {id, n};
+    for (const o of shuffled([id, ...others])) {   // meanings go without "verb" or "noun", which would give the answer away
+      const b = el('button'); b.textContent = meaning(words.get(o).d).text; if (o === id) b.className = 'right';
+      b.onclick = () => {
+        if (c.done) return; c.done = true; seen.add(id); n.classList.add('done');
+        if (o === id) { quiz.right++; const i = cards.indexOf(c); setTimeout(() => { if (cards[i] === c && at() === i) go(i + 1); }, 650); }
+        else { b.classList.add('wrong'); quiz.missed.push(id); }
+        drawEnd();
+      };
+      opts.append(b);
+    }
+    n.append(wordNode(d.w), opts); cards.push(c);
+  }
+  if (cards.length) cards.push({end: true, n: el('section', {className:'card end'})});
+  deck.replaceChildren(...cards.map(c => c.n));
+  drawEnd(); go(0, false); status();
+};
+const drawEnd = () => {
+  const e = cards.at(-1); if (!e?.end) return;
+  const total = cards.length - 1, missed = quiz.missed.filter(id => words.has(id));
+  e.n.replaceChildren(el('h2', {textContent: quiz.right + ' of ' + total}));
+  if (missed.length) e.n.append(el('ul', {}, ...missed.map(id => { const w = words.get(id); return el('li', {}, el('b', {textContent:cap(w.w)}), meaningNode(w.d)); })));
+  const r = el('div', {className:'row'}, el('button', {className:'solid', textContent:'New round', onclick:() => buildQuiz()}));
+  if (missed.length) r.append(el('button', {className:'quiet', textContent:'Retry missed', onclick:() => buildQuiz(missed)}));
+  e.n.append(r);
+};
+
+/* ---------- everything around the card ---------- */
+const status = () => {
+  const c = current(), d = c && words.get(c.id), n = cards.length - (quiz ? 1 : 0);
+  $('setname').textContent = setName(prefs.set);
+  $('count').textContent = !c || c.end ? '' : at() + 1 + ' / ' + n;
+  $('learn').style.visibility = d ? '' : 'hidden';
+  $('learntext').textContent = d?.learned ? 'Learn again' : 'Learned';
+  $('shuffle').style.visibility = quiz || !c ? 'hidden' : '';
+  $('shuffle').setAttribute('aria-pressed', prefs.shuffle);
+  for (const b of $('modes').children) b.setAttribute('aria-pressed', b.dataset.m === prefs.mode);
+  $('hint').hidden = !(prefs.mode === 'word' && c && !prefs.tapped);
+  $('prev').style.visibility = at() > 0 ? '' : 'hidden';
+  $('next').style.visibility = at() < cards.length - 1 ? '' : 'hidden';
+  const blank = $('blank'), btn = $('blankbtn'); blank.hidden = !!cards.length && ready;
+  if (blank.hidden) return;
+  btn.hidden = !ready;
+  const say = (t, b, f) => { $('blanktext').textContent = t; if (b) { btn.textContent = b; btn.onclick = f; } };
+  if (!ready) say(failed || 'Opening your words…');
+  else if (!words.size) say('Add the first word you highlighted.', 'Add words', () => openAdd());
+  else if (quiz && matching().length) say('A quiz needs at least two words with meanings.', 'Add words', () => openAdd());
+  else if (prefs.set === 'learned') say('Words you mark as learned are kept here.', 'Practice all words', () => choose('all'));
+  else say('Nothing left to practice here.', prefs.set === 'all' ? 'See learned words' : 'Practice all words', () => choose(prefs.set === 'all' ? 'learned' : 'all'));
+};
+let last = 0;
+deck.addEventListener('scroll', () => {
+  const i = at(); if (i === last) return; last = i;
+  if (prefs.mode === 'word') cards.forEach((c, j) => { if (j !== i) c.n.classList.add('hidden'); });
+  if (cards[i]?.id && !quiz) { prefs.pos = cards[i].id; savePrefs(); }
+  status();
+}, {passive: true});
+const sized = new ResizeObserver(() => { if (cards.length) go(Math.min(last, cards.length - 1), false); });
+sized.observe(deck);
+
+const choose = set => { prefs.set = set; seen.clear(); cards = []; savePrefs(); changed(); };
+$('modes').onclick = e => { const m = e.target.dataset.m; if (!m) return; const keep = current()?.id; prefs.mode = m; savePrefs();
+  if (m !== 'quiz' && cards.length && !quiz) {   // same deck, same place
+    shownKey = [prefs.mode, prefs.set, prefs.shuffle].join('|');
+    cards.forEach(c => c.n.classList.toggle('hidden', m === 'word')); return status(); }
+  cards = []; if (keep) prefs.pos = keep; changed(); };
+$('shuffle').onclick = () => { prefs.shuffle = !prefs.shuffle; const c = current(); if (c) prefs.pos = c.id; savePrefs(); toast(prefs.shuffle ? 'Shuffled' : 'Newest first'); changed(); };
+$('prev').onclick = () => go(at() - 1);
+$('next').onclick = () => go(at() + 1);
+document.addEventListener('keydown', e => {
+  if (document.querySelector('dialog[open]') || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === 'ArrowRight') { e.preventDefault(); go(Math.min(cards.length - 1, at() + 1)); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); go(Math.max(0, at() - 1)); }
+  else if ((e.key === ' ' || e.key === 'Enter') && (e.target === deck || e.target === document.body)) { e.preventDefault(); if (!quiz) current()?.n.click(); }
+});
+
+const setLearned = (id, on) => { const old = words.get(id); write(id, {...old, learned: on}); toast(cap(old.w) + (on ? ' moved to learned' : ' is back in practice'), () => { const d = words.get(id); if (d) write(id, {...d, learned: !on}); }); };
+$('learn').onclick = () => {
+  const c = current(), d = c && words.get(c.id); if (!d || c.leaving) return;
+  if (quiz) return setLearned(c.id, !d.learned);
+  c.leaving = true; c.n.classList.add('leave');
+  setTimeout(() => { c.leaving = false; syncDeck(); }, 180);
+  setLearned(c.id, !d.learned);
+};
+
+/* ---------- sheets ---------- */
+const show = id => { if (!$(id).open) $(id).showModal(); };
+for (const d of document.querySelectorAll('dialog')) {
+  d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-close]')) d.close(); });
+  d.addEventListener('close', () => { if (d.contains($('toast'))) { document.body.append($('toast')); } });
+}
+$('pick').onclick = () => {
+  const count = s => [...words.values()].filter(d => inSet(d, s)).length;
+  const live = [...words.values()].filter(d => !d.learned);
+  const whens = [...new Set(live.flatMap(d => d.when ? [d.when, d.when.slice(0, 4)] : []))].sort((a, b) => b.slice(0, 4) - a.slice(0, 4) || a.length - b.length || (a < b ? 1 : -1));
+  const books = [...new Set(live.map(d => d.book).filter(Boolean))].sort();
+  $('sets').replaceChildren(...['all', ...whens, ...books.map(b => 'book:' + b), 'learned'].map(s => {
+    const b = el('button', {className: /^\d{4}-/.test(s) ? 'in' : '', onclick:() => { $('setbox').close(); choose(s); }}, el('span', {textContent:setName(s)}), el('span', {className:'soft', textContent:count(s)}));
+    if (s === prefs.set) b.setAttribute('aria-current', 'true');
+    return b;
+  }));
+  show('setbox');
+};
+
+const fillDates = (mon, yr, when) => {
+  const [y, m] = String(when || '').split('-'), thisYear = new Date().getFullYear();
+  const first = Math.min(thisYear - 10, +y || thisYear, ...[...words.values()].map(d => +String(d.when || thisYear).slice(0, 4) || thisYear));
+  $(mon).replaceChildren(new Option('No month', ''), ...MONTHS.map((n, i) => new Option(n, String(i + 1).padStart(2, '0'))));
+  $(yr).replaceChildren(...Array.from({length: Math.max(thisYear, +y || 0) - first + 1}, (_, i) => new Option(thisYear - i)), new Option('Undated', ''));
+  $(mon).value = m || ''; $(yr).value = y || '';
+  $('books').replaceChildren(...[...new Set([...words.values()].map(d => d.book).filter(Boolean))].map(b => new Option(b)));
+};
+const dateOf = (mon, yr) => $(yr).value && $(yr).value + ($(mon).value && '-' + $(mon).value);
+
+/* ---------- adding ---------- */
+/* Reads "Word - meaning" lines, wrapped lines, bare words, and the headings that Back up writes,
+   such as "March 2026 · Middlemarch (learned)". */
+const HEAD = new RegExp('^#*\\s*(?:(' + MONTHS.join('|') + ')\\s+)?(\\d{4})(?:\\s*[·—–:-]\\s*(.+?))?(\\s*\\(learned\\))?:?$', 'i');
+const parse = text => {
+  const out = []; let group = null, near = false;
+  for (const raw of text.split(/\r?\n/)) {
+    const line = clean(raw).replace(/^[•*]\s+/, ''); if (!line) { near = false; continue; }
+    const h = HEAD.exec(line) || /^#*\s*(Undated)(?:\s*·\s*(.+?))?(\s*\(learned\))?$/i.exec(line);
+    if (h) { group = /^undated$/i.test(h[1]) ? {when:'', book:h[2] || '', learned:!!h[3]}
+      : {when: h[2] + (h[1] ? '-' + String(MONTHS.findIndex(m => key(m) === key(h[1])) + 1).padStart(2, '0') : ''), book: h[3] || '', learned: !!h[4]}; near = false; continue; }
+    const m = /^(.{1,60}?)(?:\s+[-–—=]\s*|[–—]\s*|-\s+|:\s+)(.+)$/.exec(line), prev = out.at(-1);
+    if (m && m[1].split(' ').length <= 6) out.push({w: m[1], d: m[2], ...group});
+    else if (near && prev?.d && (/^[a-z(]/.test(line) || line.split(' ').length > 3)) prev.d += ' ' + line;
+    else out.push({w: line.replace(/\s*[-–—:]$/, ''), d: '', ...group});
+    near = true;
+  }
+  return out;
+};
+const sift = list => { const have = new Set([...words.values()].map(d => key(d.w))); const fresh = list.filter(x => { const k = key(x.w); return k && !have.has(k) && have.add(k); }); return {fresh, dup: list.length - fresh.length}; };
+
+let listing = false;
+const drawAdd = () => {
+  $('one').hidden = listing; $('many').hidden = !listing;
+  $('swap').textContent = listing ? 'Add one word' : 'Paste a list';
+  if (!listing) { $('addgo').textContent = 'Add'; $('addgo').disabled = !clean($('aw').value); return; }
+  const {fresh, dup} = sift(parse($('al').value));
+  $('addgo').textContent = fresh.length ? 'Add ' + plural(fresh.length) : 'Add'; $('addgo').disabled = !fresh.length;
+  $('found').replaceChildren(...(dup ? [el('p', {className:'soft', textContent: plural(dup) + ' already in your list, skipped'})] : []),
+    ...fresh.slice(0, 40).map(x => el('p', {}, el('b', {textContent:cap(x.w)}), x.d ? ' ' : '', x.d ? meaningNode(x.d) : '')),
+    ...(fresh.length > 40 ? [el('p', {className:'soft', textContent:'and ' + (fresh.length - 40) + ' more'})] : []));
+};
+const keepDraft = () => { prefs.draft = {w:$('aw').value, m:$('am').value, l:$('al').value, listing}; savePrefs(); };
+const openAdd = () => {
+  const d = prefs.draft || {}; $('aw').value = d.w || ''; $('am').value = d.m || ''; $('al').value = d.l || ''; listing = !!d.listing && !!d.l;
+  fillDates('amon', 'ayr', now()); $('abook').value = prefs.book; drawAdd(); show('add'); $(listing ? 'al' : 'aw').focus();
+};
+$('openadd').onclick = $('libadd').onclick = openAdd;
+$('swap').onclick = () => { listing = !listing; drawAdd(); keepDraft(); $(listing ? 'al' : 'aw').focus(); };
+$('addform').oninput = () => { drawAdd(); keepDraft(); };
+$('aw').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('am').focus(); } };
+$('am').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('addform').requestSubmit(); } };
+$('aw').onpaste = e => {
+  const t = e.clipboardData?.getData('text') || '', p = parse(t);
+  if (p.length > 1) { e.preventDefault(); listing = true; $('al').value = t; }
+  else if (p[0]?.d) { e.preventDefault(); $('aw').value = p[0].w; $('am').value = p[0].d; }
+  else return;
+  drawAdd(); keepDraft();
+};
+$('addform').onsubmit = async e => {
+  e.preventDefault(); if ($('addgo').disabled) return;
+  if (!ready) return toast(failed || 'Still opening your words. Try again in a moment.');
+  const base = {when: dateOf('amon', 'ayr'), book: clean($('abook').value)}; prefs.book = base.book;
+  const {fresh} = sift(listing ? parse($('al').value) : [{w:$('aw').value, d:$('am').value}]);
+  if (!fresh.length) return toast(cap(clean($('aw').value)) + ' is already in your list');
+  const t = Date.now(), from = listing ? $('al') : $('aw'), text = $('al').value;
+  const jobs = fresh.map((x, i) => [newId() + i.toString(36), {w: clean(x.w), d: clean(x.d), when: x.when ?? base.when, book: x.book || (x.when === undefined ? base.book : ''), learned: !!x.learned, at: t + i}]);
+  $('aw').value = $('am').value = $('al').value = ''; keepDraft(); drawAdd(); from.focus();
+  if (jobs.length === 1) { if (await write(...jobs[0])) toast(cap(jobs[0][1].w) + ' added'); return; }
+  let saved = 0; const total = jobs.length;
+  toast('Adding ' + plural(total) + '…');
+  await Promise.all(Array.from({length: 4}, async () => { while (jobs.length) if (await write(...jobs.shift())) saved++; }));
+  if (saved === total) toast(plural(total) + ' added');
+  else { listing = true; $('al').value = text; keepDraft(); drawAdd(); toast(saved + ' of ' + total + ' added. The rest are still in the box.'); }
+};
+
+/* ---------- word list ---------- */
+const byGroup = ids => { const g = new Map(); for (const id of ids) { const d = words.get(id), k = (d.when || '') + '\n' + (d.book || ''); if (!g.has(k)) g.set(k, []); g.get(k).push(id); } return g; };
+const drawList = () => {
+  const q = key($('find').value), all = [...words.keys()], tab = prefs.tab;
+  [...$('tabs').children].forEach((b, i) => { b.textContent = (i ? 'Learned ' : 'Learning ') + all.filter(id => !!words.get(id).learned === !!i).length; b.setAttribute('aria-pressed', i === tab); });
+  const ids = all.filter(id => { const d = words.get(id); return !!d.learned === !!tab && (!q || key(d.w).includes(q) || key(d.d).includes(q)); }).sort(newest);
+  const kids = [];
+  for (const [k, list] of [...byGroup(ids)].sort((a, b) => a[0] < b[0] ? 1 : -1)) {
+    const [when, book] = k.split('\n'), h = el('h3', {className:'group', textContent: book ? whenName(when) + ', ' + book : whenName(when)}); h.append(el('small', {textContent:list.length})); kids.push(h);
+    for (const id of list) {
+      const d = words.get(id), s = el('span'); s.append(d.d ? meaningNode(d.d) : 'No meaning yet');
+      const tick = el('button', {className:'icon' + (d.learned ? ' on' : ''), onclick:() => setLearned(id, !d.learned)});
+      tick.setAttribute('aria-label', (d.learned ? 'Learn again: ' : 'Mark learned: ') + d.w);
+      tick.innerHTML = '<svg viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7.500"/></svg>';
+      kids.push(el('div', {className:'item'}, el('button', {className:'open', onclick:() => openEdit(id)}, el('b', {textContent:cap(d.w)}), s), tick));
+    }
+  }
+  if (!ids.length) kids.push(el('p', {className:'soft', textContent: q ? 'No match in ' + (tab ? 'learned' : 'learning') + ' words.' : tab ? 'Words you mark as learned are kept here.' : 'No words to learn right now.'}));
+  $('list').replaceChildren(...kids);
+};
+$('openlib').onclick = () => { $('find').value = ''; drawList(); show('library'); $('libbody').scrollTop = 0; };
+$('find').oninput = drawList;
+$('tabs').onclick = e => { if (e.target.dataset.t) { prefs.tab = +e.target.dataset.t; savePrefs(); drawList(); $('libbody').scrollTop = 0; } };
+
+let editing = '';
+const openEdit = id => { const d = words.get(id); editing = id; $('ew').value = d.w; $('em').value = d.d; $('ebook').value = d.book || ''; fillDates('emon', 'eyr', d.when); show('edit'); };
+$('editform').onsubmit = e => { e.preventDefault(); const w = clean($('ew').value), d = words.get(editing); if (!w || !d) return; write(editing, {...d, w, d: clean($('em').value), when: dateOf('emon', 'eyr'), book: clean($('ebook').value)}); $('edit').close(); };
+$('del').onclick = () => { const id = editing, d = words.get(id); $('edit').close(); if (!d) return; remove(id); toast(cap(d.w) + ' deleted', () => write(id, {...d})); };
+
+/* ---------- back up ---------- */
+const asText = () => {
+  const ids = [...words.keys()].sort((a, b) => newest(b, a)), out = [];
+  for (const learned of [false, true])
+    for (const [k, list] of [...byGroup(ids.filter(id => !!words.get(id).learned === learned))].sort((a, b) => a[0] < b[0] ? -1 : 1)) {
+      const [when, book] = k.split('\n');
+      out.push('# ' + whenName(when) + (book ? ' · ' + book : '') + (learned ? ' (learned)' : ''), ...list.map(id => { const d = words.get(id); return d.w + (d.d ? ' - ' + d.d : ''); }), '');
+    }
+  return out.join('\n');
+};
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText(asText()); toast(plural(words.size) + ' copied'); } catch { toast("Couldn't copy here. Try saving a file."); } };
+$('save').onclick = async () => {
+  const d = new Date(), filename = 'words-' + now() + '-' + String(d.getDate()).padStart(2, '0') + '.txt', data = asText();
+  if (!words.size) return toast('No words to save yet');
+  if (!inClaude) { const a = el('a', {href: URL.createObjectURL(new Blob([data], {type:'text/plain'})), download: filename}); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000); return; }
+  const dl = await window.claude.use('downloads');
+  if (!dl) return toast("Files can't be saved here. Use Copy all words.");
+  try { await dl.save({filename, data}); toast('Saved ' + filename); }
+  catch (e) { if (e?.code !== 'declined') toast("Couldn't save a file here. Use Copy all words."); }
+};
+
+start();
+}
+</script>
+</body>
+</html>
